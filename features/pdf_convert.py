@@ -10,8 +10,7 @@ import urllib.parse
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, 
-    QSpinBox, QLineEdit, QCheckBox, QSizePolicy, QButtonGroup, 
-    QPushButton
+    QLineEdit, QCheckBox, QSizePolicy, QButtonGroup, QPushButton
 )
 from core.utils import parse_page_range
 
@@ -87,19 +86,11 @@ class ConvertPanel(QWidget):
         self.range_edit = QLineEdit()
         self.range_edit.setPlaceholderText("1-3,5,8-（留空=全部）")
         self.range_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.dpi_label = QLabel("DPI:")
-        self.dpi_spin = QSpinBox()
-        self.dpi_spin.setRange(72, 600)
-        self.dpi_spin.setValue(72)
-        self.dpi_spin.setSuffix(" ppi")
-        self.dpi_spin.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.xlsx_check = QCheckBox("合并所有表")
         self.xlsx_check.setChecked(False)
         self.xlsx_check.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         row_range.addWidget(QLabel("页面范围:"))
         row_range.addWidget(self.range_edit, 1)
-        row_range.addWidget(self.dpi_label)
-        row_range.addWidget(self.dpi_spin, 1)
         row_range.addWidget(self.xlsx_check)
         layout.addWidget(self.range_widget)
 
@@ -111,14 +102,13 @@ class ConvertPanel(QWidget):
         self.btn_office.toggled.connect(self.changed)
         self.format_combo.currentIndexChanged.connect(self._on_format_changed)
         self.format_combo.currentIndexChanged.connect(self.changed)
-        self.dpi_spin.valueChanged.connect(self.changed)
         self.range_edit.textChanged.connect(self.changed)
         self.xlsx_check.stateChanged.connect(self.changed)
 
         self._on_mode_changed()
 
     def _on_mode_changed(self):
-        """"操作模式切换"""
+        """操作模式切换"""
         is_pdf_mode = self.btn_pdf.isChecked()
         self.format_combo.clear()
         if is_pdf_mode:
@@ -140,14 +130,10 @@ class ConvertPanel(QWidget):
 
     def _on_format_changed(self):
         """目标格式切换"""
-        target = self.format_combo.currentText()
+        target = self.format_combo.currentText().lower()
         is_pdf_mode = self.btn_pdf.isChecked()
-        is_image = target in ("jpg", "png")
-        is_xlsx = (target == "xlsx") or (not is_pdf_mode and target == "xlsx")
-        is_office_convert = not is_pdf_mode
+        is_xlsx = target == "xlsx"
         need_range = is_pdf_mode and target != "pdf"
-        self.dpi_label.setVisible(is_image)
-        self.dpi_spin.setVisible(is_image)
         self.xlsx_check.setVisible(is_xlsx)
         self.range_widget.setVisible(need_range)
 
@@ -170,8 +156,7 @@ def collect_settings(panel: ConvertPanel) -> dict:
         direction = "office_convert"
     return {
         "direction": direction,
-        "target": target, 
-        "dpi": panel.dpi_spin.value(),
+        "target": target,
         "range": panel.range_edit.text().strip(),
         "xlsx_merge_check_to_one_sheet": panel.xlsx_check.isChecked(),
     }
@@ -184,7 +169,6 @@ def prepare_preview(items, settings):
     target_display = target_lower.upper() 
     target = target_lower    
     for it in items:
-        dpi = settings.get("dpi", 72)
         pg = settings.get("range", "")
         xlsx_merge = settings.get("xlsx_merge_check_to_one_sheet", False)
         if direction == "to_pdf":
@@ -193,7 +177,7 @@ def prepare_preview(items, settings):
             hint = f"Office 互转 → {target_display}"
         else:
             if target in ("jpg", "png"):
-                hint = f"PDF → {target_display}，DPI={dpi}"
+                hint = f"PDF → {target_display}"
                 if pg:
                     hint += f"，页码{pg}"
             elif target == "xlsx":
@@ -256,7 +240,6 @@ def _office_to_pdf_windows(input_path: str, out_path: str):
         except:
             pythoncom.CoInitialize()
             need_uninit = True
-
         ext = os.path.splitext(input_path)[1].lower()
         if ext in (".doc", ".docx"):
             app = comtypes.client.CreateObject("Word.Application")
@@ -295,7 +278,6 @@ def _office_to_pdf_windows(input_path: str, out_path: str):
                 pass
         if need_uninit:
             pythoncom.CoUninitialize()
-
 
 def _office_to_pdf_libreoffice(input_path: str, out_path: str):
     """使用 LibreOffice 将文档转换为 PDF"""
@@ -350,7 +332,7 @@ def _pdf_to_html(input_path: str) -> str:
            "\n".join(body) + "</body></html>"
 
 
-def _pdf_to_images_like_reference(input_path, out_dir, base_name, fmt, dpi, page_expr, custom_names=None):
+def _pdf_to_images_original_pixels(input_path, out_dir, base_name, fmt, page_expr, custom_names=None):
     """将 PDF 页面导出为图片"""
     if fitz is None:
         raise RuntimeError("缺少 PyMuPDF")
@@ -360,13 +342,34 @@ def _pdf_to_images_like_reference(input_path, out_dir, base_name, fmt, dpi, page
     try:
         if doc.needs_pass:
             raise RuntimeError("PDF 受密码保护")
-        base_zoom = max(72, min(600, dpi)) / 72.0
         indices = parse_page_range(page_expr, len(doc))
         for i, idx in enumerate(indices):
             page = doc.load_page(idx)
-            zoom = base_zoom
+            dpi = 150
+            images = page.get_images(full=True)
+            if images:
+                max_dpi = 72
+                for img in images:
+                    xref = img[0]
+                    pix = fitz.Pixmap(doc, xref)
+                    if pix.width > 0 and pix.height > 0:
+                        rects = page.get_image_rects(img)
+                        if rects:
+                            img_rect = rects[0]
+                            img_inch_w = img_rect.width / 72
+                            img_inch_h = img_rect.height / 72
+                            if img_inch_w > 0 and img_inch_h > 0:
+                                dpi_x = pix.width / img_inch_w
+                                dpi_y = pix.height / img_inch_h
+                                img_dpi = max(dpi_x, dpi_y)
+                                if img_dpi > max_dpi:
+                                    max_dpi = img_dpi
+                    pix = None
+                dpi = min(max_dpi, 600)
+            zoom = dpi / 72.0
             if max(page.rect.width * zoom, page.rect.height * zoom) > 8000:
                 zoom = 8000 / max(page.rect.width, page.rect.height)
+
             pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
             if custom_names and i < len(custom_names):
                 name = custom_names[i]
@@ -375,6 +378,7 @@ def _pdf_to_images_like_reference(input_path, out_dir, base_name, fmt, dpi, page
             out_file = os.path.join(out_dir, f"{name}.{fmt.lower()}")
             pix.save(out_file)
             written.append(out_file)
+            pix = None
         return written
     finally:
         doc.close()
@@ -412,8 +416,8 @@ def _pdf_to_excel(input_path: str, out_path: str, page_expr: str = "", merge_to_
             writer.close()
 
 
-def _pdf_to_pptx(input_path: str, out_path: str, dpi: int = 150, page_expr: str = ""):
-    """将 PDF 页面转换为 PPTX"""
+def _pdf_to_pptx(input_path: str, out_path: str, page_expr: str = ""):
+    """将 PDF 页面转换为 PPTX，使用默认 150 DPI"""
     if fitz is None:
         raise RuntimeError("缺少 PyMuPDF")
     try:
@@ -427,12 +431,13 @@ def _pdf_to_pptx(input_path: str, out_path: str, dpi: int = 150, page_expr: str 
     doc = fitz.open(input_path)
     try:
         indices = parse_page_range(page_expr, len(doc))
+        dpi = 150
         for idx in indices:
             page = doc[idx]
-            zoom = max(72, min(600, dpi)) / 72.0
+            zoom = dpi / 72.0
             pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-            width_in = pix.width / (dpi if dpi>0 else 150)
-            height_in = pix.height / (dpi if dpi>0 else 150)
+            width_in = pix.width / dpi
+            height_in = pix.height / dpi
             prs.slide_width = Inches(width_in)
             prs.slide_height = Inches(height_in)
             slide = prs.slides.add_slide(prs.slide_layouts[6])
@@ -521,7 +526,6 @@ def run_task(file_item, settings: dict, custom_names=None):
     direction = settings.get("direction", "to_pdf")
     target_raw = settings.get("target", "PDF")
     target = target_raw.lower()
-    dpi = int(settings.get("dpi", 72))
     page_expr = settings.get("range", "")
     xlsx_merge_check = bool(settings.get("xlsx_merge_check_to_one_sheet", False))
     src = file_item.input_path
@@ -559,7 +563,7 @@ def run_task(file_item, settings: dict, custom_names=None):
         else:
             raise RuntimeError("Office 文档互转需要 Windows + Microsoft Office")
         file_item.output_name = os.path.basename(out_path)
-    else: 
+    else:
         if in_ext != ".pdf":
             shutil.copy2(src, out_path)
             file_item.output_name = os.path.basename(out_path)
@@ -583,14 +587,17 @@ def run_task(file_item, settings: dict, custom_names=None):
                 file_item.output_name = os.path.basename(out_path)
             elif target in ("jpg", "png"):
                 base = os.path.splitext(file_item.output_name)[0] if file_item.output_name else os.path.splitext(os.path.basename(src))[0]
-                written = _pdf_to_images_like_reference(src, out_dir, base, target, dpi, page_expr, custom_names=settings.get("custom_names"))
+                written = _pdf_to_images_original_pixels(
+                    src, out_dir, base, target, page_expr,
+                    custom_names=settings.get("custom_names")
+                )
                 file_item.output_paths = written
                 file_item.output_name = os.path.basename(written[0]) if written else ""
             elif target == "xlsx":
                 _pdf_to_excel(src, out_path, page_expr, xlsx_merge_check)
                 file_item.output_name = os.path.basename(out_path)
             elif target == "pptx":
-                _pdf_to_pptx(src, out_path, dpi, page_expr)
+                _pdf_to_pptx(src, out_path, page_expr)
                 file_item.output_name = os.path.basename(out_path)
             else:
                 raise RuntimeError(f"不支持的目标格式: {target}")

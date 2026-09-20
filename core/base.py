@@ -14,11 +14,11 @@ from PySide6.QtCore import (
     QThread, Signal
 )
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, 
-    QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, 
-    QLineEdit, QListWidget, QMainWindow, QMessageBox, QProgressBar, 
-    QPushButton, QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, 
-    QTextBrowser, QTextEdit, QVBoxLayout, QWidget
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, 
+    QFileDialog, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, 
+    QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox, 
+    QProgressBar, QPushButton, QScrollArea, QSplitter, QTableWidget, 
+    QTableWidgetItem, QTextBrowser, QTextEdit, QVBoxLayout, QWidget
 )
 from .utils import NamingRules, resource_path, sanitize_base_name
 from .help import GENERAL_HELP_TEXT, get_about_text
@@ -674,7 +674,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
         self.recompute_outputs()
 
     def add_files(self, paths=None):
-        """添加文件"""
+        """添加文件（延迟处理避免卡顿）"""
         if paths is not None and not isinstance(paths, (list, tuple)):
             paths = None
         if paths is None:
@@ -684,10 +684,11 @@ class BaseMainWindow(UIMixin, QMainWindow):
         self.preview_mgr.add_files(paths)
         for item in self.preview_mgr.items:
             item.locked_name = False
-        self._finalize_file_addition()
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(10, self._finalize_file_addition)
 
     def add_folder(self):
-        """添加文件夹"""
+        """添加文件夹（延迟处理避免卡顿）"""
         folder = QFileDialog.getExistingDirectory(self, "选择文件夹")
         if not folder:
             return
@@ -697,7 +698,8 @@ class BaseMainWindow(UIMixin, QMainWindow):
         self.preview_mgr.add_files(all_files)
         for item in self.preview_mgr.items:
             item.locked_name = False
-        self._finalize_file_addition()
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(10, self._finalize_file_addition)
 
     def remove_selected_rows(self):
         """移除当前选中的行"""
@@ -769,7 +771,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
             self.recompute_outputs()
 
     def recompute_outputs(self):
-        """重新计算所有文件的输出路径和文件名"""
+        """重新计算所有文件的输出路径和文件名（带 processEvents）"""
         self.output_path.mode = "custom" if self.output_dir.text().strip() else "source"
         self.output_path.custom_dir = self.output_dir.text().strip()
         idx = self.feature_box.currentIndex()
@@ -792,7 +794,8 @@ class BaseMainWindow(UIMixin, QMainWindow):
                 if gk in self.group_custom_names:
                     group_name_map[gk] = self.group_custom_names[gk]
         module_name = module.__name__.split('.')[-1] if module else ""
-        for idx, item in enumerate(self.preview_mgr.items):
+        total_items = len(self.preview_mgr.items)
+        for idx_item, item in enumerate(self.preview_mgr.items):
             item.output_dir = self.output_path.get_dir(item.input_path)
             base_name = os.path.splitext(os.path.basename(item.input_path))[0]
             original_ext = os.path.splitext(item.input_path)[1]
@@ -800,7 +803,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
             if gk and gk in group_name_map:
                 base_name = group_name_map[gk]
             elif not getattr(item, "locked_name", False) and self.naming_rules.enabled:
-                base_name = self.naming_rules.apply(base_name, idx)
+                base_name = self.naming_rules.apply(base_name, idx_item)
             if module_name == "pdf_organize" and not getattr(item, "locked_name", False):
                 mode = settings.get("mode", 0)
                 suffix_map = {
@@ -822,6 +825,8 @@ class BaseMainWindow(UIMixin, QMainWindow):
                 ext = ".pdf"
             if not getattr(item, "locked_name", False):
                 item.output_name = base_name + ext
+            if idx_item % 50 == 0:
+                QApplication.processEvents()
         self.refresh_feature_preview()
 
     def _get_force_ext_from_settings(self, module, settings):
@@ -869,7 +874,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
         self.refresh_table()
 
     def refresh_table(self):
-        """刷新表格显示"""
+        """刷新表格显示（带 processEvents 防止大列表卡顿）"""
         if getattr(self, 'is_processing', False):
             return
         idx = self.feature_box.currentIndex()
@@ -898,8 +903,8 @@ class BaseMainWindow(UIMixin, QMainWindow):
                 if display_name and not display_name.endswith(ext):
                     display_name = display_name + ext
                 group_display_map[gk] = display_name
-                
         self.table.setRowCount(0)
+        total_rows = len(self.preview_mgr.items)
         for i, item in enumerate(self.preview_mgr.items):
             self.table.insertRow(i)
             check_widget = QWidget()
@@ -912,17 +917,14 @@ class BaseMainWindow(UIMixin, QMainWindow):
             check_layout.addWidget(check_box)
             check_layout.addStretch()
             self.table.setCellWidget(i, self.COL_CHECK, check_widget)
-
             index_item = QTableWidgetItem(str(i + 1))
             index_item.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
             self.table.setItem(i, self.COL_INDEX, index_item)
-
             input_item = QTableWidgetItem(os.path.basename(item.input_path))
             input_item.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
             input_item.setData(Qt.UserRole, item.input_path)
             input_item.setToolTip(item.input_path)
             self.table.setItem(i, self.COL_INPUT, input_item)
-
             if is_batch:
                 gk = item.preview_extra.get("group_key", "")
                 display_name = group_display_map.get(gk, item.output_name)
@@ -931,21 +933,20 @@ class BaseMainWindow(UIMixin, QMainWindow):
             name_it = QTableWidgetItem(display_name)
             name_it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsEditable)
             self.table.setItem(i, self.COL_OUTNAME, name_it)
-
             prev = (item.preview_extra or {}).get("A", "")
             prev_text = str(prev) if prev else ""
             prev_it = QTableWidgetItem(prev_text)
             prev_it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
             prev_it.setToolTip(prev_text)
             self.table.setItem(i, self.COL_PREVIEW, prev_it)
-
             status_text = item.status
             if not item.checked and status_text == "待处理":
                 status_text = "已跳过"
             status_it = QTableWidgetItem(status_text)
             status_it.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
             self.table.setItem(i, self.COL_STATUS, status_it)
-
+            if i % 20 == 0:
+                QApplication.processEvents()
         self.table.resizeRowsToContents()
         self.table.horizontalHeader().setStretchLastSection(False)
         self.table.updateGeometry()
@@ -1184,6 +1185,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
         self.btn_start.setEnabled(False)
         self.btn_stop_task.setEnabled(True)
         self.is_processing = True
+        self._set_ui_enabled(False)
 
         self.batch_thread = BatchThread(
             checked_items,
@@ -1213,6 +1215,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
             self.delete_source_check.setChecked(False)
             self.batch_thread.deleteLater()
             self.batch_thread = None
+            self._set_ui_enabled(True)
             elapsed = time.time() - start_time
             if elapsed >= 60:
                 minutes = int(elapsed // 60)
@@ -1225,7 +1228,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
         self.batch_thread.start()
 
     def _run_single_task(self, checked_items):
-        """执行单任务"""
+        """执行单任务（带 UI 锁定）"""
         idx = self.feature_box.currentIndex()
         module = self.feature_modules[idx]["module"]
         panel = self.feature_panels[idx]
@@ -1235,6 +1238,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
             self.btn_start.setEnabled(True)
             self.btn_stop_task.setEnabled(False)
             self.is_processing = False
+            self._set_ui_enabled(True)
             return
         if self.feature_modules[idx]["name"] == "压缩 PDF 文件":
             from features.pdf_compress import ensure_ghostscript
@@ -1259,6 +1263,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
         self.progress.setValue(0)
         self.btn_start.setEnabled(False)
         self.btn_stop_task.setEnabled(True)
+        self._set_ui_enabled(False) 
         self.current_thread = QThread()
         self.current_worker = Worker()
         self.current_worker.moveToThread(self.current_thread)
@@ -1279,6 +1284,7 @@ class BaseMainWindow(UIMixin, QMainWindow):
             self.btn_start.setEnabled(True)
             self.btn_stop_task.setEnabled(False)
             self.is_processing = False
+            self._set_ui_enabled(True) 
             self._delete_source_files(checked_items)
             if self.replace_check.isChecked():
                 self._replace_items_with_outputs(checked_items, None)
@@ -1331,6 +1337,17 @@ class BaseMainWindow(UIMixin, QMainWindow):
             self.append_log(f"❌ 终止任务时发生异常：{e}")
             import traceback
             self.append_log(traceback.format_exc())
+
+    def _set_ui_enabled(self, enabled):
+        """启用或禁用所有交互控件（任务运行时禁用）"""
+        self.btn_add_file.setEnabled(enabled)
+        self.btn_add_folder.setEnabled(enabled)
+        self.btn_remove_sel.setEnabled(enabled)
+        self.btn_clear.setEnabled(enabled)
+        self.feature_box.setEnabled(enabled)
+        self.btn_open_output.setEnabled(enabled)
+        self.output_dir.setEnabled(enabled)
+        self.naming_rule_display.setEnabled(enabled)
 
     def _delete_source_files(self, items):
         """删除源文件"""

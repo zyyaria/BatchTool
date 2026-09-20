@@ -106,18 +106,28 @@ class OrganizePanel(QWidget):
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        row = QHBoxLayout()
+        row1 = QHBoxLayout()
+        self.extract_last_page_combo = QComboBox()
+        self.extract_last_page_combo.addItems(["自定义", "最后一页"])
+        self.extract_last_page_combo.setCurrentIndex(0)
+        self.extract_last_page_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.extract_range_edit = QLineEdit()
         self.extract_range_edit.setPlaceholderText("1-3,5,8-10（留空=全部）")
         self.extract_range_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.reverse_check = QCheckBox("反向提取")
+        row1.addWidget(QLabel("页面范围:"))
+        row1.addWidget(self.extract_last_page_combo)
+        row1.addWidget(self.extract_range_edit, 1)
+        layout.addLayout(row1)
+
+        row2 = QHBoxLayout()
+        self.reverse_check = QCheckBox("反向提取（排除指定页）")
         self.reverse_check.setToolTip("提取除指定页面外的所有页面（相当于删除指定页）")
         self.reverse_check.setChecked(False)
         self.reverse_check.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        row.addWidget(QLabel("页面范围:"))
-        row.addWidget(self.extract_range_edit, 1)
-        row.addWidget(self.reverse_check)
-        layout.addLayout(row)
+        row2.addWidget(QLabel("提取选项:"))
+        row2.addWidget(self.reverse_check)
+        row2.addStretch()
+        layout.addLayout(row2)        
         return widget
     
     def _create_insert_widget(self):
@@ -197,13 +207,17 @@ class OrganizePanel(QWidget):
         layout.addLayout(row_source)
 
         row_target = QHBoxLayout()
+        self.replace_target_last_page_combo = QComboBox()
+        self.replace_target_last_page_combo.addItems(["自定义", "最后一页"])
+        self.replace_target_last_page_combo.setCurrentIndex(0)
+        self.replace_target_last_page_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.replace_range_edit = QLineEdit()
         self.replace_range_edit.setPlaceholderText("1-3,5,8-10")
         self.replace_range_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         row_target.addWidget(QLabel("替换目标:"))
+        row_target.addWidget(self.replace_target_last_page_combo)
         row_target.addWidget(self.replace_range_edit, 1)
         layout.addLayout(row_target)
-
         return widget
 
     def _create_split_widget(self):
@@ -214,7 +228,7 @@ class OrganizePanel(QWidget):
 
         row = QHBoxLayout()
         self.split_combo = QComboBox()
-        self.split_combo.addItems(["按固定页数", "按指定页面范围", "按一级书签拆分"])
+        self.split_combo.addItems(["按固定页数", "按页面范围", "按一级书签"])
         self.split_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         row.addWidget(QLabel("拆分方式:"))
         row.addWidget(self.split_combo, 1)
@@ -249,10 +263,15 @@ class OrganizePanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         row_range = QHBoxLayout()
+        self.reorder_last_page_combo = QComboBox()
+        self.reorder_last_page_combo.addItems(["自定义", "最后一页"])
+        self.reorder_last_page_combo.setCurrentIndex(0)
+        self.reorder_last_page_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.reorder_range_edit = QLineEdit()
         self.reorder_range_edit.setPlaceholderText("3-5,8,10-12")
         self.reorder_range_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         row_range.addWidget(QLabel("页面范围:"))
+        row_range.addWidget(self.reorder_last_page_combo)
         row_range.addWidget(self.reorder_range_edit, 1)
         layout.addLayout(row_range)
 
@@ -279,7 +298,7 @@ class OrganizePanel(QWidget):
         row_pos.addWidget(self.reorder_dir_combo)
         layout.addLayout(row_pos)
         return widget
-
+    
     def _create_delete_widget(self):
         """删除页面"""
         widget = QWidget()
@@ -287,10 +306,15 @@ class OrganizePanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         row = QHBoxLayout()
+        self.delete_last_page_combo = QComboBox()
+        self.delete_last_page_combo.addItems(["自定义", "最后一页"])
+        self.delete_last_page_combo.setCurrentIndex(0)
+        self.delete_last_page_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.delete_range_edit = QLineEdit()
         self.delete_range_edit.setPlaceholderText("1-3,5,8-10")
         self.delete_range_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         row.addWidget(QLabel("页面范围:"))
+        row.addWidget(self.delete_last_page_combo)
         row.addWidget(self.delete_range_edit, 1)
         layout.addLayout(row)
         return widget
@@ -311,6 +335,8 @@ class OrganizePanel(QWidget):
         self.btn_delete.toggled.connect(self.changed)
 
         self.extract_range_edit.textChanged.connect(self.changed)
+        self.extract_last_page_combo.currentIndexChanged.connect(self.changed)
+        self.extract_last_page_combo.currentIndexChanged.connect(self._on_extract_last_page_changed)
         self.reverse_check.stateChanged.connect(self.changed)
 
         self.insert_file_edit.textChanged.connect(self.changed)
@@ -323,6 +349,8 @@ class OrganizePanel(QWidget):
         self.replace_range_edit.textChanged.connect(self.changed)
         self.replace_file_edit.textChanged.connect(self.changed)
         self.replace_source_edit.textChanged.connect(self.changed)
+        self.replace_target_last_page_combo.currentIndexChanged.connect(self.changed)
+        self.replace_target_last_page_combo.currentIndexChanged.connect(self._on_replace_target_last_page_changed)
 
         self.split_combo.currentIndexChanged.connect(self._on_split_mode_changed)
         self.split_combo.currentIndexChanged.connect(self.changed)
@@ -334,10 +362,13 @@ class OrganizePanel(QWidget):
         self.reorder_position_combo.currentIndexChanged.connect(self.changed)
         self.reorder_page_edit.textChanged.connect(self.changed)
         self.reorder_dir_combo.currentIndexChanged.connect(self.changed)
+        self.reorder_last_page_combo.currentIndexChanged.connect(self.changed)
+        self.reorder_last_page_combo.currentIndexChanged.connect(self._on_reorder_last_page_changed)
 
         self.delete_range_edit.textChanged.connect(self.changed)
-
         self.detect_btn.clicked.connect(self.detect_page_signal.emit)
+        self.reorder_last_page_combo.currentIndexChanged.connect(self.changed)
+        self.delete_last_page_combo.currentIndexChanged.connect(self._on_delete_last_page_changed)
 
     def _on_mode_changed(self):
         """操作模式切换"""
@@ -360,6 +391,13 @@ class OrganizePanel(QWidget):
         for i, w in enumerate(widgets):
             w.setVisible(i == index)
 
+    def _on_extract_last_page_changed(self):
+        """提取页码范围切换"""
+        is_custom = self.extract_last_page_combo.currentIndex() == 0
+        self.extract_range_edit.setVisible(is_custom)
+        if not is_custom:
+            self.extract_range_edit.clear()
+
     def _on_split_mode_changed(self):
         """拆分方式切换"""
         mode = self.split_combo.currentIndex()
@@ -372,6 +410,20 @@ class OrganizePanel(QWidget):
         is_custom = self.insert_position_combo.currentIndex() == 0
         self.insert_position_widget.setVisible(is_custom)
         self.changed.emit()
+
+    def _on_replace_target_last_page_changed(self):
+        """替换页码范围切换"""
+        is_custom = self.replace_target_last_page_combo.currentIndex() == 0
+        self.replace_range_edit.setVisible(is_custom)
+        if not is_custom:
+            self.replace_range_edit.clear()
+
+    def _on_reorder_last_page_changed(self):
+        """重排页码范围切换"""
+        is_custom = self.reorder_last_page_combo.currentIndex() == 0
+        self.reorder_range_edit.setVisible(is_custom)
+        if not is_custom:
+            self.reorder_range_edit.clear()
 
     def _on_reorder_position_mode_changed(self):
         """重排位置模式切换"""
@@ -393,6 +445,13 @@ class OrganizePanel(QWidget):
             self.replace_file_edit.setText(path)
             self.changed.emit()
 
+    def _on_delete_last_page_changed(self):
+        """删除页码范围切换"""
+        is_custom = self.delete_last_page_combo.currentIndex() == 0
+        self.delete_range_edit.setVisible(is_custom)
+        if not is_custom:
+            self.delete_range_edit.clear()
+
 
 def build_panel() -> QWidget:
     """构建面板实例"""
@@ -405,11 +464,13 @@ def collect_settings(panel: OrganizePanel) -> dict:
         "mode": panel.mode_group.checkedId(),
         "range_edit": panel.extract_range_edit.text().strip(),
         "reverse_check": panel.reverse_check.isChecked(),
+        "extract_last_page": panel.extract_last_page_combo.currentIndex() == 1,
         "insert_file": panel.insert_file_edit.text().strip(),
         "insert_position_mode": panel.insert_position_combo.currentIndex(),
         "insert_position_page": int(panel.insert_page_edit.text() or 1),
         "insert_position_dir": panel.insert_dir_combo.currentIndex(),
         "replace_target": panel.replace_range_edit.text().strip(),
+        "replace_target_last_page": panel.replace_target_last_page_combo.currentIndex() == 1,
         "replace_file": panel.replace_file_edit.text().strip(),
         "replace_source": panel.replace_source_edit.text().strip(),
         "split_mode": panel.split_combo.currentIndex(),
@@ -417,23 +478,28 @@ def collect_settings(panel: OrganizePanel) -> dict:
         "split_range_list": panel.split_range_edit.text().strip(),
         "split_bookmark_level": 1,
         "reorder_range": panel.reorder_range_edit.text().strip(),
+        "reorder_last_page": panel.reorder_last_page_combo.currentIndex() == 1,
         "reorder_position_mode": panel.reorder_position_combo.currentIndex(),
         "reorder_target_page": int(panel.reorder_page_edit.text() or 1),
         "reorder_dir": panel.reorder_dir_combo.currentIndex(),
         "delete_range": panel.delete_range_edit.text().strip(),
+        "delete_last_page": panel.delete_last_page_combo.currentIndex() == 1,
         "sequential_insert": panel.insert_check.isChecked(),
     }
 
 
 def prepare_preview(items, settings):
-    """生成预览信息"""
     mode_idx = settings.get("mode", 0)
     mode_names = ["提取页面", "插入页面", "替换页面", "拆分页面", "重排页面", "删除页面"]
     mode_name = mode_names[mode_idx] if mode_idx < len(mode_names) else "未知"
     extra = []
-    if mode_idx == 0: 
+    if mode_idx == 0:
         range_text = settings.get("range_edit", "")
-        extra.append(f"范围：{range_text if range_text else '全部'}")
+        last_page = settings.get("extract_last_page", False)
+        if last_page:
+            extra.append("范围：最后一页")
+        else:
+            extra.append(f"范围：{range_text if range_text else '全部'}")
         if settings.get("reverse_check", False):
             extra.append("反转选择（排除指定页）")
     elif mode_idx == 1:  
@@ -449,9 +515,14 @@ def prepare_preview(items, settings):
             extra.append("按序插入")
     elif mode_idx == 2:
         target = settings.get("replace_target", "")
+        last_page = settings.get("replace_target_last_page", False)
+        if last_page:
+            target_display = "最后一页"
+        else:
+            target_display = target
         src_file = os.path.basename(settings.get("replace_file", ""))
         source = settings.get("replace_source", "")
-        extra.append(f"来源文件：{src_file}，来源页：{source if source else '全部'}, 替换目标：{target}")
+        extra.append(f"来源文件：{src_file}，来源页：{source if source else '全部'}, 替换目标：{target_display}")            
     elif mode_idx == 3: 
         split_mode = settings.get("split_mode", 0)
         if split_mode == 0:
@@ -462,18 +533,27 @@ def prepare_preview(items, settings):
             parts = ranges.split(',') if ranges else []
             extra.append(f"范围：{ranges}，生成 {len(parts)} 个文件")
         else: 
-            extra.append("按一级书签拆分")
-    elif mode_idx == 4:  
+            extra.append("按一级书签")
+    elif mode_idx == 4:
         range_text = settings.get("reorder_range", "")
+        last_page = settings.get("reorder_last_page", False)
+        if last_page:
+            range_display = "最后一页"
+        else:
+            range_display = range_text
         pos_mode = settings.get("reorder_position_mode", 0)
         target_page = settings.get("reorder_target_page", 1)
         pos_dir = settings.get("reorder_dir", 0)
         pos_text = "自定义" if pos_mode == 0 else "最后一页"
         dir_text = "之后" if pos_dir == 1 else "之前"
-        extra.append(f"移动页：{range_text}，插入{pos_text}第{target_page}页{dir_text}")
+        extra.append(f"移动页：{range_display}，插入{pos_text}第{target_page}页{dir_text}")
     elif mode_idx == 5:
         range_text = settings.get("delete_range", "")
-        extra.append(f"删除页：{range_text}")
+        last_page = settings.get("delete_last_page", False)
+        if last_page:
+            extra.append("删除页：最后一页")
+        else:
+            extra.append(f"删除页：{range_text}")
     extra_text = "，".join(extra) if extra else ""
     for it in items:
         it.preview_extra = {"A": f"页面操作({mode_name})：{extra_text}"}
@@ -762,6 +842,7 @@ def run_batch(items, settings, get_output_dir, get_output_name_for_group,
     if mode == 0:  
         range_text = settings.get("range_edit", "")
         reverse = settings.get("reverse_check", False)
+        last_page = settings.get("extract_last_page", False)
         for item in items:
             if stop_check and stop_check():
                 if log_callback:
@@ -770,9 +851,14 @@ def run_batch(items, settings, get_output_dir, get_output_name_for_group,
             src = item.input_path
             reader = PdfReader(src)
             total_pages = len(reader.pages)
-            indices = parse_page_range(range_text, total_pages)
-            if not indices:
-                indices = list(range(total_pages))
+            if last_page:
+                if total_pages == 0:
+                    raise ValueError("PDF没有页面")
+                indices = [total_pages - 1]
+            else:
+                indices = parse_page_range(range_text, total_pages)
+                if not indices:
+                    indices = list(range(total_pages))
             if reverse:
                 indices = [i for i in range(total_pages) if i not in indices]
                 if not indices:
@@ -850,8 +936,9 @@ def run_batch(items, settings, get_output_dir, get_output_name_for_group,
                 output_files.append(out_path)
     elif mode == 2:  
         target_text = settings.get("replace_target", "")
-        if not target_text:
-            raise ValueError("请指定要替换的目标页面范围")
+        target_last_page = settings.get("replace_target_last_page", False)
+        if not target_text and not target_last_page:
+            raise ValueError("请指定要替换的目标页面范围，或选择最后一页")
         src_path = settings.get("replace_file", "")
         if not src_path:
             raise ValueError("请选择来源PDF文件")
@@ -873,7 +960,12 @@ def run_batch(items, settings, get_output_dir, get_output_name_for_group,
             src = item.input_path
             reader = PdfReader(src)
             total_pages = len(reader.pages)
-            target_indices = parse_page_range(target_text, total_pages)
+            if target_last_page:
+                if total_pages == 0:
+                    raise ValueError("PDF没有页面")
+                target_indices = [total_pages - 1]
+            else:
+                target_indices = parse_page_range(target_text, total_pages)
             if not target_indices:
                 raise ValueError("目标页面范围无效")
             out_dir = get_output_dir(item)
@@ -925,8 +1017,9 @@ def run_batch(items, settings, get_output_dir, get_output_name_for_group,
             item.status = f"完成（生成 {len(files)} 个文件）"
     elif mode == 4:  
         range_text = settings.get("reorder_range", "")
-        if not range_text:
-            raise ValueError("请指定要移动的页面范围")
+        last_page = settings.get("reorder_last_page", False)
+        if not range_text and not last_page:
+            raise ValueError("请指定要移动的页面范围，或选择最后一页")
         pos_mode = settings.get("reorder_position_mode", 0)
         target_page = settings.get("reorder_target_page", 1)
         position_dir = settings.get("reorder_dir", 0)
@@ -938,7 +1031,12 @@ def run_batch(items, settings, get_output_dir, get_output_name_for_group,
             src = item.input_path
             reader = PdfReader(src)
             total_pages = len(reader.pages)
-            range_indices = parse_page_range(range_text, total_pages)
+            if total_pages == 0:
+                raise ValueError("PDF没有页面")
+            if last_page:
+                range_indices = [total_pages - 1]
+            else:
+                range_indices = parse_page_range(range_text, total_pages)
             if not range_indices:
                 raise ValueError("页面范围无效")
             if pos_mode == 1:
@@ -975,8 +1073,9 @@ def run_batch(items, settings, get_output_dir, get_output_name_for_group,
             output_files.append(out_path)
     elif mode == 5: 
         range_text = settings.get("delete_range", "")
-        if not range_text:
-            raise ValueError("请指定要删除的页面范围")
+        last_page = settings.get("delete_last_page", False)
+        if not range_text and not last_page:
+            raise ValueError("请指定要删除的页面范围，或选择最后一页")
         for item in items:
             if stop_check and stop_check():
                 if log_callback:
@@ -985,7 +1084,12 @@ def run_batch(items, settings, get_output_dir, get_output_name_for_group,
             src = item.input_path
             reader = PdfReader(src)
             total_pages = len(reader.pages)
-            range_indices = parse_page_range(range_text, total_pages)
+            if total_pages == 0:
+                raise ValueError("PDF没有页面")
+            if last_page:
+                range_indices = [total_pages - 1]
+            else:
+                range_indices = parse_page_range(range_text, total_pages)
             if not range_indices:
                 raise ValueError("页面范围无效")
             out_dir = get_output_dir(item)

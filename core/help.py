@@ -80,26 +80,27 @@ def get_pdf_help_text():
     &nbsp;&nbsp;&nbsp;需安装 Microsoft Office 或 Libre Office<br><br>
 
     <b>3. 合并 PDF 页面</b><br><br>
-    ● 分组方式：按文件名前缀长度 / 每 N 个一组 / 按文件夹 / 所有文件<br><br>
+    ● 分组方式：按文件名前缀长度 / 每 N 个一组 / 按文件夹 / 所有文件<br>
+    ● 书签选项：添加文件名为书签 / 保留源文档书签 / 无书签<br><br>
 
     <b>4. 组织 PDF 页面</b><br><br>
     ●【提取】<br>
-    &nbsp;&nbsp;&nbsp;页面范围：指定需要提取的页面范围（留空即全部）<br>
-    &nbsp;&nbsp;&nbsp;反向提取：勾选后提取除指定页面外的所有页面，生成一个新文件<br>
+    &nbsp;&nbsp;&nbsp;页面范围：自定义（指定页面范围）/ 最后一页<br>
+    &nbsp;&nbsp;&nbsp;提取选项：勾选「反向提取」后提取除指定页面外的所有页面<br>
     ●【插入】<br>
     &nbsp;&nbsp;&nbsp;插入文件：选择需要插入的 PDF 文件<br>
     &nbsp;&nbsp;&nbsp;按序插入：勾选后将插入文件第 N 页对应插入第 N 个文件（页码总数 = 左侧文件数）<br>
     &nbsp;&nbsp;&nbsp;插入位置：插入至第 N 页之前或之后<br>
     ●【替换】<br>
     &nbsp;&nbsp;&nbsp;替换来源：选择来源 PDF 文件，并指定用于替换的页面范围（来源页数 = 目标页数）<br>
-    &nbsp;&nbsp;&nbsp;替换目标：指定左侧文件列表中被替换的页面范围<br>
+    &nbsp;&nbsp;&nbsp;替换目标：指定文件列表中被替换的页面范围，自定义（指定页面范围）/ 最后一页<br>
     ●【拆分】<br>
-    &nbsp;&nbsp;&nbsp;拆分方式：按固定页数 / 按指定页面范围 / 按一级书签拆分<br>
+    &nbsp;&nbsp;&nbsp;拆分方式：按固定页数 / 按页面范围 / 按一级书签<br>
     ●【重排】<br>
-    &nbsp;&nbsp;&nbsp;页面范围：需要移动的页面范围（支持多个不连续范围）<br>
+    &nbsp;&nbsp;&nbsp;页面范围：自定义（指定页面范围）/ 最后一页<br>
     &nbsp;&nbsp;&nbsp;插入位置：移动至第 N 页之前或之后<br>
     ●【删除】<br>
-    &nbsp;&nbsp;&nbsp;页面范围：需要删除的页面范围（至少保留 1 页）<br>
+    &nbsp;&nbsp;&nbsp;页面范围：自定义（指定页面范围）/ 最后一页，至少保留一页<br>
     ● 检测页码：检测每个 PDF 文件的总页数<br><br>    
 
     <b>5. PDF 添加书签</b><br><br>
