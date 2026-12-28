@@ -38,6 +38,7 @@ from .version import (
     IMG_VERSION,
     VIDEO_VERSION,
     BATCH_VERSION,
+    OFFICE_VERSION,
 )
 
 from .help import (
@@ -46,4 +47,5 @@ from .help import (
     get_pdf_help_text,
     get_img_help_text,
     get_video_help_text,
+    get_office_help_text,
 )

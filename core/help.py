@@ -115,10 +115,11 @@ def get_pdf_help_text():
     ● 清除书签：清除每个 PDF 的书签内容<br><br>    
 
     <b>6. 调整 PDF 尺寸</b><br><br>
-    ● 目标尺寸：A0 / A1 / A2 / A3 / A4 / A5 / A6 / Letter / Legal / 自定义（宽度 × 高度 cm）<br>
-    ● 保持方向：勾选后自动识别页面横竖，避免内容变形<br>
-    ● 内容位置：居中 / 左上 / 右上 / 左下 / 右下<br>
     ● 虚拟打印：勾选后通过 Ghostscript 重新生成 PDF，可修复签名和旋转问题<br>
+    ● 保持方向：勾选后自动识别页面横竖，避免内容变形<br>
+    ● 保留书签：勾选后保留源文件书签，不勾选则删除<br>
+    ● 目标尺寸：A0 / A1 / A2 / A3 / A4 / A5 / A6 / Letter / Legal / 自定义（宽度 × 高度 cm）<br>
+    ● 内容位置：居中 / 左上 / 右上 / 左下 / 右下<br>
     ● Ghostscript 路径：虚拟打印需安装 <a href="https://www.ghostscript.com/releases/gsdnld.html">Ghostscript</a>，程序自动检测，可手动指定路径<br>
     ● 检测页面尺寸：检测每个 PDF 的页面尺寸<br><br>
 
@@ -245,4 +246,16 @@ def get_video_help_text():
     <p style="text-align:center; color:#888; font-size:12px;">
     © 张小鱼（Aria）· contact@arianote.top
     </p>    
+    """
+
+def get_office_help_text() -> str:
+    """获取 Office 工具帮助文本"""
+    return """
+    <h2>📄 Office 批量处理工具</h2>
+
+    <br><b>1. Word 替换文本</b><br><br>
+    ● 查找文本：输入要被替换的内容<br>
+    ● 替换文本：输入替换后的内容（留空则删除查找到的文本）<br>
+    ● 替换范围：全部 / 仅正文 / 仅表格 / 仅页眉页脚<br>
+    ● 区分大小写：勾选后仅匹配大小写完全一致的内容<br>
     """

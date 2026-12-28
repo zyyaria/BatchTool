@@ -39,37 +39,54 @@ class ResizePanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
 
+        row_checks = QHBoxLayout()
+        self.virtual_print_check = QCheckBox("虚拟打印")
+        self.virtual_print_check.setChecked(False)
+        self.virtual_print_check.setToolTip("勾选后通过虚拟打印重新生成PDF，可修复签名和旋转问题，但文字将不可选中")
+        self.virtual_print_check.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+
+        self.orientation_check = QCheckBox("保持方向")
+        self.orientation_check.setChecked(True)
+        self.orientation_check.setToolTip("自动识别页面横竖方向，适配目标尺寸时避免内容旋转或变形")
+        self.orientation_check.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+
+        self.preserve_bookmarks_check = QCheckBox("保留书签")
+        self.preserve_bookmarks_check.setChecked(True)
+        self.preserve_bookmarks_check.setToolTip("保留原PDF中的书签（目录大纲）")
+        self.preserve_bookmarks_check.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+
+        row_checks.addWidget(self.virtual_print_check)
+        row_checks.addWidget(self.orientation_check)
+        row_checks.addWidget(self.preserve_bookmarks_check)
+        row_checks.addStretch()
+        layout.addLayout(row_checks)
+
         row_size = QHBoxLayout()
         self.size_combo = QComboBox()
         self.size_combo.addItems(["A0", "A1", "A2", "A3", "A4", "A5", "A6", "Letter", "Legal", "自定义"])
         self.size_combo.setCurrentText("A4")
         self.size_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.virtual_print_check = QCheckBox("虚拟打印")
-        self.virtual_print_check.setChecked(False)
-        self.virtual_print_check.setToolTip("勾选后通过虚拟打印重新生成PDF，可修复签名和旋转问题，但文字将不可选中")
-        self.virtual_print_check.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         row_size.addWidget(QLabel("目标尺寸:"))
         row_size.addWidget(self.size_combo, 1)
-        row_size.addWidget(self.virtual_print_check)
         layout.addLayout(row_size)
 
         self.csize_widget = QWidget()
         row_csize = QHBoxLayout(self.csize_widget)
-        row_csize.setContentsMargins(0, 0, 0, 0)        
+        row_csize.setContentsMargins(0, 0, 0, 0)
         self.width_spin = QDoubleSpinBox()
         self.width_spin.setRange(0.1, 999.9)
         self.width_spin.setValue(21.0)
         self.width_spin.setSingleStep(0.1)
         self.width_spin.setDecimals(1)
         self.width_spin.setSuffix(" cm")
-        self.width_spin.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)      
+        self.width_spin.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.height_spin = QDoubleSpinBox()
         self.height_spin.setRange(0.1, 999.9)
         self.height_spin.setValue(29.7)
         self.height_spin.setSingleStep(0.1)
         self.height_spin.setDecimals(1)
         self.height_spin.setSuffix(" cm")
-        self.height_spin.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)   
+        self.height_spin.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         row_csize.addWidget(QLabel("宽度:"))
         row_csize.addWidget(self.width_spin, 1)
         row_csize.addWidget(QLabel("高度:"))
@@ -81,13 +98,8 @@ class ResizePanel(QWidget):
         self.position_combo.addItems(["居中", "左上", "右上", "左下", "右下"])
         self.position_combo.setCurrentText("居中")
         self.position_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.orientation_check = QCheckBox("保持方向")
-        self.orientation_check.setChecked(True)
-        self.orientation_check.setToolTip("自动识别页面横竖方向，适配目标尺寸时避免内容旋转或变形")
-        self.orientation_check.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         row_position.addWidget(QLabel("内容位置:"))
         row_position.addWidget(self.position_combo, 1)
-        row_position.addWidget(self.orientation_check)
         layout.addLayout(row_position)
 
         self.gs_widget = QWidget()
@@ -121,6 +133,7 @@ class ResizePanel(QWidget):
         self.orientation_check.stateChanged.connect(self.changed)
         self.width_spin.textChanged.connect(self.changed)
         self.height_spin.textChanged.connect(self.changed)
+        self.preserve_bookmarks_check.stateChanged.connect(self.changed)
         self.detect_btn.clicked.connect(self.detect_requested.emit)
         self.virtual_print_check.stateChanged.connect(self.changed)
         self.virtual_print_check.toggled.connect(self._on_virtual_print_toggled)
@@ -189,7 +202,8 @@ def collect_settings(panel: ResizePanel) -> dict:
         "page_size": page_size,
         "position": panel.position_combo.currentText(),
         "orientation": panel.orientation_check.isChecked(),
-        "virtual_print": panel.virtual_print_check.isChecked()
+        "virtual_print": panel.virtual_print_check.isChecked(),
+        "preserve_bookmarks": panel.preserve_bookmarks_check.isChecked()
     }
 
 
@@ -204,8 +218,9 @@ def prepare_preview(items, settings):
     pos = settings.get("position", "居中")
     smart = "开启" if settings.get("orientation", True) else "关闭"
     vp = "，虚拟打印" if settings.get("virtual_print", False) else ""
+    pb = "，保留书签" if settings.get("preserve_bookmarks", True) else ""
     for it in items:
-        it.preview_extra = {"A": f"目标尺寸：{size_name}，位置{pos}，智能方向{smart}{vp}"}
+        it.preview_extra = {"A": f"目标尺寸：{size_name}，位置{pos}，智能方向{smart}{vp}{pb}"}
 
 
 def match_standard_size(w_pt: float, h_pt: float, tolerance: float = 2.0):
@@ -359,7 +374,7 @@ def get_detect_summary_for_autoset(result: dict) -> str:
     return first_matched
 
 
-def _resize_pdf(input_path: str, output_path: str, page_size, position: str, orientation: bool):
+def _resize_pdf(input_path: str, output_path: str, page_size, position: str, orientation: bool, preserve_toc=None):
     """调整 PDF 页面尺寸的核心函数"""
     target_width_pt, target_height_pt = page_size
     src_doc = fitz.open(input_path)
@@ -401,6 +416,19 @@ def _resize_pdf(input_path: str, output_path: str, page_size, position: str, ori
         new_page = new_doc.new_page(width=tw, height=th)
         target_rect = fitz.Rect(dx, dy, dx + scaled_w, dy + scaled_h)
         new_page.show_pdf_page(target_rect, src_doc, page_num)
+
+    if preserve_toc:
+        valid_toc = []
+        for item in preserve_toc:
+            level, title, page = item[0], item[1], item[2]
+            if page < 1:
+                continue
+            if page > len(src_doc):
+                page = len(src_doc)
+            valid_toc.append([level, title, page])
+        if valid_toc:
+            new_doc.set_toc(valid_toc)
+
     new_doc.save(output_path)
     new_doc.close()
     src_doc.close()
@@ -412,6 +440,18 @@ def run_task(file_item, settings: dict):
     out_dir = file_item.output_dir or os.path.dirname(src)
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, file_item.output_name)
+
+    preserve_bookmarks = settings.get("preserve_bookmarks", False)
+
+    original_toc = None
+    if preserve_bookmarks:
+        try:
+            doc = fitz.open(src)
+            original_toc = doc.get_toc()
+            doc.close()
+        except Exception:
+            original_toc = None
+
     temp_path = None
     if settings.get("virtual_print", False):
         import tempfile
@@ -436,13 +476,14 @@ def run_task(file_item, settings: dict):
         subprocess.run(cmd, check=True, capture_output=True,
                        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
         src = temp_path
+
     page_size = settings.get("page_size")
     if page_size is None:
         raise ValueError("未指定页面尺寸")
     position = settings.get("position", "居中")
     smart = settings.get("orientation", True)
     try:
-        _resize_pdf(src, out_path, page_size, position, smart)
+        _resize_pdf(src, out_path, page_size, position, smart, preserve_toc=original_toc)
     finally:
         if temp_path and os.path.exists(temp_path):
             try:

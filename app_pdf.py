@@ -180,11 +180,14 @@ class PDFMainWindow(BaseMainWindow):
         self._detect_pages_and_bookmarks()
 
     def _format_outline(self, outline, reader, level=1):
-        """递归格式化书签为文本行"""
+        """递归格式化书签为文本行（PyPDF2 用嵌套 list 表示层级）"""
         lines = []
         if not outline:
             return lines
         for item in outline:
+            if isinstance(item, list):
+                lines.extend(self._format_outline(item, reader, level + 1))
+                continue
             title = getattr(item, "title", "(无标题)")
             try:
                 page_num = reader.get_destination_page_number(item)
@@ -194,15 +197,6 @@ class PDFMainWindow(BaseMainWindow):
                     lines.append(f"{level} {title} -")
             except Exception:
                 lines.append(f"{level} {title} -")
-            children = getattr(item, "children", None)
-            if children:
-                if callable(children):
-                    try:
-                        children = children()
-                    except Exception:
-                        children = None
-                if children:
-                    lines.extend(self._format_outline(children, reader, level + 1))
         return lines
 
     def _detect_pages(self):

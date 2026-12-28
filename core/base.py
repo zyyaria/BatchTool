@@ -170,7 +170,9 @@ class BatchWorker(QObject):
             )
             self.finished.emit(output_files)
         except Exception as e:
-            self.log_signal.emit(f"❌ 批处理失败：{e}")
+            import traceback
+            self.log_signal.emit(f"❌ 批处理失败：{repr(e)}")
+            self.log_signal.emit(traceback.format_exc())
             self.finished.emit([])
 
 
@@ -211,7 +213,9 @@ class BatchThread(QThread):
             )
             self.finished.emit(output_files)
         except Exception as e:
-            self.log_signal.emit(f"❌ 批处理失败：{e}")
+            import traceback
+            self.log_signal.emit(f"❌ 批处理失败：{repr(e)}")
+            self.log_signal.emit(traceback.format_exc())
             self.finished.emit([])
 
 
@@ -1138,7 +1142,10 @@ class BaseMainWindow(UIMixin, QMainWindow):
             return False
         module = self.feature_modules[idx]["module"]
         module_name = module.__name__.split('.')[-1]
-        batch_modules = ["pdf_organize", "img_merge", "img_to_gif", "pdf_merge", "video_merge", "video_chapter"]
+        batch_modules = [
+            "pdf_organize", "img_merge", "img_to_gif", "pdf_merge",
+            "video_merge", "video_chapter", "word_merge", "word_split"
+        ]
         return module_name in batch_modules
 
     def _run_batch_task(self, checked_items):

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import os
+import re
 import fitz
 from PyPDF2 import PdfReader, PdfWriter
 from PySide6.QtCore import Signal
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
     QComboBox, QSizePolicy, QButtonGroup
 )
 
+_TOC_LINE_RE = re.compile(r'^\s*(\d+)\s+(.+?)\s+(\d+)\s*$')
 
 class OutlinePanel(QWidget):
     changed = Signal()
@@ -205,22 +207,90 @@ def parse_outlines(text: str, offset: int = 0) -> list:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
+
         if '\t' in line:
             parts = line.split('\t')
+            if len(parts) < 3:
+                continue
+            level_s, title, page_s = parts[0], parts[1], parts[2]
         else:
-            parts = line.split(None, 2)
-        if len(parts) < 3:
-            continue
+            m = _TOC_LINE_RE.match(line)
+            if not m:
+                continue
+            level_s, title, page_s = m.group(1), m.group(2), m.group(3)
+
         try:
-            level = int(parts[0].strip())
-            title = parts[1].strip()
-            page = int(parts[2].strip()) + offset - 1
+            level = int(level_s.strip())
+            page = int(page_s.strip()) + offset - 1
             if page < 0:
                 page = 0
-            outlines.append((level, title, page))
+            outlines.append((level, title.strip(), page))
         except ValueError:
             continue
     return outlines
+
+def _extract_toc_pypdf2(pdf_path: str) -> list:
+    """使用 PyPDF2 作为备选提取带层级的目录"""
+    try:
+        reader = PdfReader(pdf_path)
+        outline = reader.outline
+        if not outline:
+            return []
+        result = []
+
+        def walk(items, level):
+            for item in items:
+                if isinstance(item, list):
+                    walk(item, level + 1)
+                else:
+                    try:
+                        title = getattr(item, 'title', None) or "(无标题)"
+                    except Exception:
+                        title = "(无标题)"
+                    try:
+                        page_num = reader.get_destination_page_number(item)
+                        page = page_num + 1 if page_num is not None else 0
+                    except Exception:
+                        page = 0
+                    result.append((level, title, page))
+
+        walk(outline, 1)
+        return result
+    except Exception:
+        return []
+
+
+def extract_outlines_from_pdf(pdf_path: str, offset: int = 0) -> list:
+    """从 PDF 中提取现有书签，优先用 outline 树递归，保证层级不丢"""
+    doc = fitz.open(pdf_path)
+    result = []
+
+    def walk(node, level):
+        while node:
+            page = node.page
+            if page is not None and page >= 0:
+                adjusted = page + offset
+                if adjusted < 0:
+                    adjusted = 0
+                title = (node.title or "").strip() or "(无标题)"
+                result.append((level, title, adjusted))
+            if node.down:
+                walk(node.down, level + 1)
+            node = node.next
+
+    root = doc.outline
+    if root:
+        walk(root, 1)
+    doc.close()
+
+    if result and not any(lv > 1 for lv, _, _ in result):
+        doc = fitz.open(pdf_path)
+        toc = doc.get_toc()
+        doc.close()
+        if toc and any(lv > 1 for lv, _, _ in toc):
+            return [(lv, t, max(0, p - 1 + offset)) for lv, t, p in toc]
+
+    return result
 
 
 def extract_outlines_from_pdf(pdf_path: str, offset: int = 0) -> list:

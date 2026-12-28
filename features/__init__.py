@@ -4,6 +4,7 @@
 from . import img_compress, img_convert, img_merge, img_resize, img_split, img_to_gif
 from . import pdf_compress, pdf_convert, pdf_merge, pdf_organize, pdf_outline, pdf_resize, pdf_scanned
 from . import video_chapter, video_cut, video_merge, video_to_gif
+from . import word_replace, word_merge, word_split
 
 
 IMG_FEATURES = [
@@ -30,4 +31,10 @@ VIDEO_FEATURES = [
     {"name": "视频片段截取", "module": video_cut},
     {"name": "视频拼接合并", "module": video_merge},
     {"name": "视频转 GIF", "module": video_to_gif},
+]
+
+OFFICE_FEATURES = [
+    {"name": "Word 替换文本", "module": word_replace},
+    {"name": "Word 合并文档", "module": word_merge},
+    {"name": "Word 拆分文档", "module": word_split},
 ]
